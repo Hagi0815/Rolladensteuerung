@@ -4079,7 +4079,11 @@ class Rolladensteuerung extends IPSModuleStrict
 
     private function checkTimeTable(): int
     {
-        $eventScheduleGroups = IPS_GetEvent($this->ReadPropertyInteger(self::PROP_WEEKLYTIMETABLEEVENTID))['ScheduleGroups'];
+        $weeklyEventId = $this->ReadPropertyInteger(self::PROP_WEEKLYTIMETABLEEVENTID);
+        if ($weeklyEventId <= 0 || !IPS_EventExists($weeklyEventId)) {
+            return 0;
+        }
+        $eventScheduleGroups = IPS_GetEvent($weeklyEventId)['ScheduleGroups'];
 
         foreach ($eventScheduleGroups as $scheduleGroup) {
             $countID1 = $this->CountNumberOfPointsWithActionId($scheduleGroup['Points'], 1);
@@ -4271,6 +4275,11 @@ class Rolladensteuerung extends IPSModuleStrict
     private function getUpDownTime(int $weekDay, ?string &$auf, ?string &$ab): bool
     {
         $weeklyTimeTableEventId = $this->ReadPropertyInteger(self::PROP_WEEKLYTIMETABLEEVENTID);
+        if ($weeklyTimeTableEventId <= 0 || !IPS_EventExists($weeklyTimeTableEventId)) {
+            // Kein Wochenplan konfiguriert (z.B. neue Instanz oder reiner IsDay-Betrieb): kein Fehler, kein Wochenplan-Signal
+            $this->Logger_Dbg(__FUNCTION__, sprintf('Kein gültiger Wochenplan (ID #%s)', $weeklyTimeTableEventId));
+            return false;
+        }
         if (!$event = @IPS_GetEvent($weeklyTimeTableEventId)) {
             trigger_error(sprintf('Instance %s: wrong Event ID #%s', $this->InstanceID, $weeklyTimeTableEventId));
             return false;
