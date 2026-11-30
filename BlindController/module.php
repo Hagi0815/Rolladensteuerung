@@ -3844,7 +3844,13 @@ class Rolladensteuerung extends IPSModuleStrict
         }
 
         // 4. Ausführung
-        if (!RequestAction($positionID, $positionNew)) {
+        // Aktoren (z.B. HomeMatic) melden bei gleichzeitigen Fahrbefehlen gelegentlich kurz einen Fehler → einmal wiederholen
+        $sent = $this->sendLevelToActuator($positionID, $positionNew);
+        if (!$sent) {
+            usleep(1500000);
+            $sent = $this->sendLevelToActuator($positionID, $positionNew);
+        }
+        if (!$sent) {
             $this->logMovementError($positionID, $propName, $percentClose);
             return false;
         }
@@ -3965,6 +3971,16 @@ class Rolladensteuerung extends IPSModuleStrict
         // 4. Benutzer-Info schreiben (nur wenn Ziel erreicht wurde)
         if ($reached) {
             $this->WriteInfo($propName, $new, $hint);
+        }
+    }
+
+    private function sendLevelToActuator(int $variableId, float $value): bool
+    {
+        try {
+            return (bool)@RequestAction($variableId, $value);
+        } catch (\Throwable $e) {
+            $this->Logger_Dbg(__FUNCTION__, sprintf('RequestAction #%d: %s', $variableId, $e->getMessage()));
+            return false;
         }
     }
 
