@@ -265,6 +265,13 @@ class Rolladensteuerung extends IPSModuleStrict
             return;
         }
 
+        // Jede Instanz bekommt automatisch einen eigenen Wochenplan, solange keiner eingetragen ist
+        if ($this->ensureWeeklySchedule()) {
+            // Property wurde gesetzt → Instanz mit dem neuen Wochenplan neu übernehmen
+            $this->RegisterOnceTimer('BlindControlTimer_ApplyChanges', sprintf('IPS_ApplyChanges(%s);', $this->InstanceID));
+            return;
+        }
+
         $this->RegisterReferences();
         $this->RegisterMessages();
         $this->RegisterVariables();
@@ -280,6 +287,55 @@ class Rolladensteuerung extends IPSModuleStrict
         if ($dayStateResynced && $this->GetValue(self::VAR_IDENT_ACTIVATED)) {
             // Tageszustand wurde an die aktuellen Quellen angepasst → Rollladen entsprechend nachführen
             $this->RegisterOnceTimer('BlindControlTimer_ControlBlind', sprintf('BLC_ControlBlind(%s, false);', $this->InstanceID));
+        }
+    }
+
+    /**
+     * Legt unter der Instanz einen Wochenplan an und trägt ihn in der Konfiguration ein,
+     * wenn noch kein gültiger Wochenplan gesetzt ist.
+     *
+     * @return bool True, wenn die Konfiguration geändert wurde.
+     */
+    private function ensureWeeklySchedule(): bool
+    {
+        $current = $this->ReadPropertyInteger(self::PROP_WEEKLYTIMETABLEEVENTID);
+        if ($current > 0 && IPS_EventExists($current)) {
+            return false;
+        }
+
+        try {
+            $eventId = (int)@IPS_GetObjectIDByIdent('WEEKLY_SCHEDULE', $this->InstanceID);
+            if ($eventId <= 0 || !IPS_EventExists($eventId)) {
+                $eventId = IPS_CreateEvent(EVENTTYPE_SCHEDULE);
+                IPS_SetParent($eventId, $this->InstanceID);
+                IPS_SetIdent($eventId, 'WEEKLY_SCHEDULE');
+                IPS_SetName($eventId, $this->Translate('Wochenplan'));
+                IPS_SetPosition($eventId, 100);
+
+                // Aktion 1 = Auf (Tag), Aktion 2 = Zu (Nacht) – ohne Zielskript, die Steuerung reagiert auf das Ereignis selbst
+                IPS_SetEventScheduleAction($eventId, 1, 'Auf', 0x00AA00, '');
+                IPS_SetEventScheduleAction($eventId, 2, 'Zu', 0xCC0000, '');
+
+                // Gruppe 0: Mo–Fr, Gruppe 1: Sa–So
+                IPS_SetEventScheduleGroup($eventId, 0, 1 + 2 + 4 + 8 + 16);
+                IPS_SetEventScheduleGroup($eventId, 1, 32 + 64);
+                $points = [
+                    0 => [[0, 0, 2], [7, 30, 1], [20, 0, 2]],
+                    1 => [[0, 0, 2], [8, 30, 1], [20, 0, 2]],
+                ];
+                foreach ($points as $group => $groupPoints) {
+                    foreach ($groupPoints as $pointId => [$hour, $minute, $actionId]) {
+                        IPS_SetEventScheduleGroupPoint($eventId, $group, $pointId, $hour, $minute, 0, $actionId);
+                    }
+                }
+                IPS_SetEventActive($eventId, true);
+                $this->Logger_Inf(sprintf('Wochenplan #%d wurde automatisch angelegt (Mo–Fr 07:30–20:00, Sa–So 08:30–20:00)', $eventId));
+            }
+            IPS_SetProperty($this->InstanceID, self::PROP_WEEKLYTIMETABLEEVENTID, $eventId);
+            return true;
+        } catch (\Throwable $e) {
+            $this->Logger_Err('Wochenplan konnte nicht angelegt werden: ' . $e->getMessage());
+            return false;
         }
     }
 

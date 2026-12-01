@@ -163,6 +163,9 @@ Zusätzlich gibt es unter der Instanz den Schalter **Lichtsteuerung** (`LIGHT_CO
 
 Bei Text-Werten (z.B. Hue-Szenen) kann statt des Profilwerts auch der Name aus dem Profil eingetragen werden; er wird automatisch in den Wert übersetzt.
 
+### Wochenplan
+Beim Anlegen einer Instanz wird automatisch ein Wochenplan unter der Instanz erstellt (Mo–Fr 07:30 auf / 20:00 zu, Sa–So 08:30 auf / 20:00 zu) und in der Konfiguration eingetragen. Er kann in IP-Symcon wie jeder Wochenplan bearbeitet werden; ein bereits eingetragener Wochenplan wird nicht verändert.
+
 ### Tag/Nacht-Wechsel
 Der Wechsel erfolgt flankenbasiert: Zufahren nur, wenn die Abend-Quelle auf Nacht wechselt; Auffahren nur, wenn die Morgen-Quelle auf Tag wechselt. Die Vorrang-Variablen im Webfront bleiben beim Speichern der Konfiguration erhalten, solange die Konfiguration selbst nicht geändert wurde.
 
