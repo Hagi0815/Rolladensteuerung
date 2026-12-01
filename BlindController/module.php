@@ -4084,6 +4084,7 @@ class Rolladensteuerung extends IPSModuleStrict
             return 0;
         }
         $eventScheduleGroups = IPS_GetEvent($weeklyEventId)['ScheduleGroups'];
+        $maxAuf              = 0;
 
         foreach ($eventScheduleGroups as $scheduleGroup) {
             $countID1 = $this->CountNumberOfPointsWithActionId($scheduleGroup['Points'], 1);
@@ -4094,10 +4095,18 @@ class Rolladensteuerung extends IPSModuleStrict
             }
 
             if ($countID1 > 1) {
-                // Nur Warnung im Log – kein Fehler-Status, Steuerung läuft trotzdem
+                $maxAuf = max($maxAuf, $countID1);
+            }
+        }
+
+        // Hinweis nur einmal pro Wochenplan-Stand ausgeben (nicht bei jedem Lauf) – kein Fehler-Status, Steuerung läuft trotzdem
+        $hintKey = $maxAuf > 0 ? $weeklyEventId . ':' . $maxAuf : '';
+        if ($hintKey !== $this->GetBuffer('WpHintKey')) {
+            $this->SetBuffer('WpHintKey', $hintKey);
+            if ($maxAuf > 0) {
                 $this->Logger_Inf(sprintf(
                     'Wochenplan-Hinweis: Mehr als ein Auffahrzeitpunkt (%d) in einer Gruppe. Erster Zeitpunkt wird verwendet.',
-                    $countID1
+                    $maxAuf
                 ));
             }
         }
