@@ -3213,6 +3213,29 @@ class Rolladensteuerung extends IPSModuleStrict
             $temperature = (float)GetValue($temperatureID);
         }
 
+        // Alle benötigten Variablen müssen gesetzt sein, sonst keine Beschattung (statt Fehler im Timer)
+        $required = [
+            self::PROP_BRIGHTNESSIDSHADOWINGBYSUNPOSITION        => 'Helligkeit',
+            self::PROP_BRIGHTNESSTHRESHOLDIDSHADOWINGBYSUNPOSITION => 'Schwellwert Helligkeit',
+            self::PROP_AZIMUTHID                                 => 'Azimut',
+            self::PROP_ALTITUDEID                                => 'Sonnenhöhe',
+        ];
+        $missing = [];
+        foreach ($required as $propName => $label) {
+            if (!IPS_VariableExists($this->ReadPropertyInteger($propName))) {
+                $missing[] = $label . ' (' . $propName . ')';
+            }
+        }
+        if ($missing !== []) {
+            $msg = 'Beschattung nach Sonnenstand ist aktiviert, aber nicht konfiguriert: ' . implode(', ', $missing);
+            if ($this->GetBuffer('SunShadingMissing') !== $msg) {
+                $this->SetBuffer('SunShadingMissing', $msg);
+                $this->Logger_Err(sprintf('\'%s\': %s', $this->objectName, $msg));
+            }
+            return null;
+        }
+        $this->SetBuffer('SunShadingMissing', '');
+
         $brightness = $this->GetBrightness(
             self::PROP_BRIGHTNESSIDSHADOWINGBYSUNPOSITION,
             self::PROP_BRIGHTNESSAVGMINUTESSHADOWINGBYSUNPOSITION,
@@ -3371,7 +3394,7 @@ class Rolladensteuerung extends IPSModuleStrict
 
     private function getBrightnessThreshold(int $thresholdIDBrightness, float $levelAct, float $temperature = null): float
     {
-        $baseThreshold = (float)GetValue($thresholdIDBrightness);
+        $baseThreshold = IPS_VariableExists($thresholdIDBrightness) ? (float)GetValue($thresholdIDBrightness) : 0.0;
         $threshold     = $baseThreshold;
 
         if ($temperature !== null) {
