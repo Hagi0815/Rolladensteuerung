@@ -3935,8 +3935,10 @@ class Rolladensteuerung extends IPSModuleStrict
         }
         if (!$sent) {
             $this->logMovementError($positionID, $propName, $percentClose);
+            $this->scheduleMoveRetry();
             return false;
         }
+        $this->SetBuffer('MoveRetries', '0');
 
         // 5. Nachbereitung
         $ret = $this->waitUntilBlindLevelIsReached($propName, $positionNew);
@@ -4061,6 +4063,22 @@ class Rolladensteuerung extends IPSModuleStrict
         if ($reached) {
             $this->WriteInfo($propName, $new, $hint);
         }
+    }
+
+    /**
+     * Aktor hat den Fahrbefehl abgelehnt: Steuerungslauf nach 60 s erneut ansetzen (maximal 3 Wiederholungen).
+     */
+    private function scheduleMoveRetry(): void
+    {
+        $retries = (int)$this->GetBuffer('MoveRetries');
+        if ($retries >= 3) {
+            $this->SetBuffer('MoveRetries', '0');
+            $this->Logger_Err(sprintf('\'%s\': Fahrbefehl nach 3 Wiederholungen weiterhin fehlgeschlagen – Aktor prüfen (Erreichbarkeit/Batterie).', $this->objectName));
+            return;
+        }
+        $this->SetBuffer('MoveRetries', (string)($retries + 1));
+        $this->RegisterOnceTimer('BlindControlTimer_MoveRetry', sprintf('IPS_Sleep(60000); BLC_ControlBlind(%s, false);', $this->InstanceID));
+        $this->Logger_Inf(sprintf('\'%s\': Fahrbefehl fehlgeschlagen, neuer Versuch in 60 s (%d/3)', $this->objectName, $retries + 1));
     }
 
     private function sendLevelToActuator(int $variableId, float $value): bool
