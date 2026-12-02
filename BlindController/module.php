@@ -1171,7 +1171,11 @@ class Rolladensteuerung extends IPSModuleStrict
             );
             $bNoMove = false;
         } elseif (!$considerDeactivationTimeAuto) {
-            // Kein Tageswechsel, aber Sperrzeit soll ignoriert werden (z.B. Kontakt-Trigger, WP-PHP-Code)
+            // Kein Tageswechsel, aber Sperrzeit soll ignoriert werden (z.B. Kontakt-Trigger, WP-PHP-Code).
+            // Eine manuelle Bewegung wird trotzdem erfasst, damit die Tagposition nicht auf einen veralteten Stand zurückfällt.
+            if ($tsBlindLastMovement > strtotime('+5 sec', $tsAutomatik)) {
+                $this->syncManualMovementAttribute($positionsAct['BlindLevel'], $positionsAct['SlatsLevel'], $tsBlindLastMovement);
+            }
             $bNoMove = false;
         } else {
             $isDay = $dayState['isDay'];
@@ -4033,6 +4037,12 @@ class Rolladensteuerung extends IPSModuleStrict
 
         // 1. Automatik-Zeitstempel für die manuelle Sperrlogik merken
         $this->WriteAttributeInteger(self::ATTR_TIMESTAMP_AUTOMATIC, time());
+
+        // Eine automatische Fahrt löst die gemerkte manuelle Position ab (sonst fährt die Tagposition später auf den alten Wert zurück)
+        $this->WriteAttributeString(
+            self::ATTR_MANUALMOVEMENT,
+            json_encode(['timeStamp' => null, 'blindLevel' => null, 'slatsLevel' => null], JSON_THROW_ON_ERROR)
+        );
 
         // 2. Letzte Bewegung persistieren (für isSameMovementRecently)
         $this->WriteAttributeString(
